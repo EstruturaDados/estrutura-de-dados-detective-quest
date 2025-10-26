@@ -1,47 +1,201 @@
 #include <stdio.h>
 
-// Desafio Detective Quest
-// Tema 4 - Árvores e Tabela Hash
-// Este código inicial serve como base para o desenvolvimento das estruturas de navegação, pistas e suspeitos.
-// Use as instruções de cada região para desenvolver o sistema completo com árvore binária, árvore de busca e tabela hash.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-int main() {
+#define MAX_NOME 50
+#define HASH_SIZE 10
 
-    // 🌱 Nível Novato: Mapa da Mansão com Árvore Binária
-    //
-    // - Crie uma struct Sala com nome, e dois ponteiros: esquerda e direita.
-    // - Use funções como criarSala(), conectarSalas() e explorarSalas().
-    // - A árvore pode ser fixa: Hall de Entrada, Biblioteca, Cozinha, Sótão etc.
-    // - O jogador deve poder explorar indo à esquerda (e) ou à direita (d).
-    // - Finalize a exploração com uma opção de saída (s).
-    // - Exiba o nome da sala a cada movimento.
-    // - Use recursão ou laços para caminhar pela árvore.
-    // - Nenhuma inserção dinâmica é necessária neste nível.
+// Estruturas para o Nível Novato (Árvore Binária)
+typedef struct Sala {
+    char nome[MAX_NOME];
+    struct Sala* esquerda;
+    struct Sala* direita;
+} Sala;
 
-    // 🔍 Nível Aventureiro: Armazenamento de Pistas com Árvore de Busca
-    //
-    // - Crie uma struct Pista com campo texto (string).
-    // - Crie uma árvore binária de busca (BST) para inserir as pistas coletadas.
-    // - Ao visitar salas específicas, adicione pistas automaticamente com inserirBST().
-    // - Implemente uma função para exibir as pistas em ordem alfabética (emOrdem()).
-    // - Utilize alocação dinâmica e comparação de strings (strcmp) para organizar.
-    // - Não precisa remover ou balancear a árvore.
-    // - Use funções para modularizar: inserirPista(), listarPistas().
-    // - A árvore de pistas deve ser exibida quando o jogador quiser revisar evidências.
+// Estruturas para o Nível Aventureiro (Árvore BST)
+typedef struct Pista {
+    char texto[MAX_NOME];
+    struct Pista* esquerda;
+    struct Pista* direita;
+} Pista;
 
-    // 🧠 Nível Mestre: Relacionamento de Pistas com Suspeitos via Hash
-    //
-    // - Crie uma struct Suspeito contendo nome e lista de pistas associadas.
-    // - Crie uma tabela hash (ex: array de ponteiros para listas encadeadas).
-    // - A chave pode ser o nome do suspeito ou derivada das pistas.
-    // - Implemente uma função inserirHash(pista, suspeito) para registrar relações.
-    // - Crie uma função para mostrar todos os suspeitos e suas respectivas pistas.
-    // - Adicione um contador para saber qual suspeito foi mais citado.
-    // - Exiba ao final o “suspeito mais provável” baseado nas pistas coletadas.
-    // - Para hashing simples, pode usar soma dos valores ASCII do nome ou primeira letra.
-    // - Em caso de colisão, use lista encadeada para tratar.
-    // - Modularize com funções como inicializarHash(), buscarSuspeito(), listarAssociacoes().
+// Estruturas para o Nível Mestre (Tabela Hash)
+typedef struct ListaPistas {
+    char pista[MAX_NOME];
+    struct ListaPistas* proxima;
+} ListaPistas;
 
-    return 0;
+typedef struct Suspeito {
+    char nome[MAX_NOME];
+    int contador;
+    ListaPistas* pistas;
+    struct Suspeito* proximo;
+} Suspeito;
+
+// Funções do Nível Novato
+Sala* criarSala(const char* nome) {
+    Sala* novaSala = (Sala*)malloc(sizeof(Sala));
+    strcpy(novaSala->nome, nome);
+    novaSala->esquerda = novaSala->direita = NULL;
+    return novaSala;
 }
 
+void explorarSalas(Sala* sala) {
+    if (!sala) return;
+    
+    char opcao;
+    Sala* atual = sala;
+    
+    while (1) {
+        printf("\nVocê está na %s", atual->nome);
+        printf("\nOpções: (e)squerda, (d)ireita, (s)air: ");
+        scanf(" %c", &opcao);
+        
+        if (opcao == 's') break;
+        else if (opcao == 'e') {
+            if (atual->esquerda)
+                atual = atual->esquerda;
+            else
+                printf("\nNão há sala à esquerda!");
+        }
+        else if (opcao == 'd') {
+            if (atual->direita)
+                atual = atual->direita;
+            else
+                printf("\nNão há sala à direita!");
+        }
+    }
+}
+
+// Funções do Nível Aventureiro
+Pista* criarPista(const char* texto) {
+    Pista* novaPista = (Pista*)malloc(sizeof(Pista));
+    strcpy(novaPista->texto, texto);
+    novaPista->esquerda = novaPista->direita = NULL;
+    return novaPista;
+}
+
+Pista* inserirPista(Pista* raiz, const char* texto) {
+    if (!raiz)
+        return criarPista(texto);
+        
+    int comparacao = strcmp(texto, raiz->texto);
+    if (comparacao < 0)
+        raiz->esquerda = inserirPista(raiz->esquerda, texto);
+    else if (comparacao > 0)
+        raiz->direita = inserirPista(raiz->direita, texto);
+        
+    return raiz;
+}
+
+void listarPistas(Pista* raiz) {
+    if (!raiz) return;
+    
+    listarPistas(raiz->esquerda);
+    printf("%s\n", raiz->texto);
+    listarPistas(raiz->direita);
+}
+
+// Funções do Nível Mestre
+unsigned int hashFunction(const char* nome) {
+    unsigned int hash = 0;
+    for (int i = 0; nome[i]; i++)
+        hash = (hash * 31 + nome[i]) % HASH_SIZE;
+    return hash;
+}
+
+Suspeito* tabelaHash[HASH_SIZE] = {NULL};
+
+void adicionarPistaAoSuspeito(Suspeito* suspeito, const char* pista) {
+    ListaPistas* novaPista = (ListaPistas*)malloc(sizeof(ListaPistas));
+    strcpy(novaPista->pista, pista);
+    novaPista->proxima = suspeito->pistas;
+    suspeito->pistas = novaPista;
+    suspeito->contador++;
+}
+
+void inserirHash(const char* nomeSuspeito, const char* pista) {
+    unsigned int indice = hashFunction(nomeSuspeito);
+    
+    Suspeito* atual = tabelaHash[indice];
+    while (atual) {
+        if (strcmp(atual->nome, nomeSuspeito) == 0) {
+            adicionarPistaAoSuspeito(atual, pista);
+            return;
+        }
+        atual = atual->proximo;
+    }
+    
+    Suspeito* novoSuspeito = (Suspeito*)malloc(sizeof(Suspeito));
+    strcpy(novoSuspeito->nome, nomeSuspeito);
+    novoSuspeito->contador = 0;
+    novoSuspeito->pistas = NULL;
+    novoSuspeito->proximo = tabelaHash[indice];
+    tabelaHash[indice] = novoSuspeito;
+    
+    adicionarPistaAoSuspeito(novoSuspeito, pista);
+}
+
+void mostrarSuspeitos() {
+    Suspeito* maisProvavel = NULL;
+    
+    for (int i = 0; i < HASH_SIZE; i++) {
+        Suspeito* atual = tabelaHash[i];
+        while (atual) {
+            printf("\nSuspeito: %s (Pistas: %d)\n", atual->nome, atual->contador);
+            ListaPistas* pista = atual->pistas;
+            while (pista) {
+                printf("- %s\n", pista->pista);
+                pista = pista->proxima;
+            }
+            
+            if (!maisProvavel || atual->contador > maisProvavel->contador)
+                maisProvavel = atual;
+                
+            atual = atual->proximo;
+        }
+    }
+    
+    if (maisProvavel)
+        printf("\nSuspeito mais provável: %s com %d pistas\n", 
+               maisProvavel->nome, maisProvavel->contador);
+}
+
+int main() {
+    // Nível Novato: Criação da mansão
+    printf("\n=== Nível Novato: Exploração da Mansão ===\n");
+    Sala* mansao = criarSala("Hall de Entrada");
+    mansao->esquerda = criarSala("Biblioteca");
+    mansao->direita = criarSala("Cozinha");
+    mansao->esquerda->esquerda = criarSala("Escritório");
+    mansao->esquerda->direita = criarSala("Sala de Estar");
+    mansao->direita->direita = criarSala("Jardim de Inverno");
+    
+    explorarSalas(mansao);
+    
+    // Nível Aventureiro: Coleta de Pistas
+    printf("\n=== Nível Aventureiro: Registro de Pistas ===\n");
+    Pista* pistas = NULL;
+    pistas = inserirPista(pistas, "Pegadas molhadas no corredor");
+    pistas = inserirPista(pistas, "Janela quebrada na biblioteca");
+    pistas = inserirPista(pistas, "Cofre aberto no escritório");
+    pistas = inserirPista(pistas, "Luvas ensanguentadas na cozinha");
+    
+    printf("Pistas encontradas (em ordem):\n");
+    listarPistas(pistas);
+    
+    // Nível Mestre: Análise de Suspeitos
+    printf("\n=== Nível Mestre: Análise de Suspeitos ===\n");
+    inserirHash("Mordomo", "Pegadas molhadas no corredor");
+    inserirHash("Mordomo", "Luvas ensanguentadas na cozinha");
+    inserirHash("Cozinheira", "Luvas ensanguentadas na cozinha");
+    inserirHash("Jardineiro", "Janela quebrada na biblioteca");
+    inserirHash("Jardineiro", "Pegadas molhadas no corredor");
+    inserirHash("Bibliotecária", "Cofre aberto no escritório");
+    
+    mostrarSuspeitos();
+    
+    return 0;
+}
